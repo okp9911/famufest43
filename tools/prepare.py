@@ -8,7 +8,8 @@
   and resized to 960 px; otherwise a frame is taken from the clip. Uploaded stills are never overwritten.
 - every video or photo in films/ that is missing from films.csv gets a row (title = file name)
 - automatic posters whose video is gone are removed (uploaded stills are kept)
-Needs ffmpeg and ffprobe.
+- then tools/web_assets.py builds web/: the small sheets of frames and baked looks the page loads
+Needs ffmpeg and ffprobe, and numpy and Pillow for web_assets.py.
 """
 import csv, hashlib, io, json, os, subprocess, sys, unicodedata
 
@@ -16,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILMS, POSTERS, TABLE = (os.path.join(ROOT, x) for x in ("films", "posters", "films.csv"))
 VIDEO = (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi")
 PHOTO = (".jpg", ".jpeg", ".png", ".webp", ".gif")
-COLS = ["video", "title", "author", "duration"]
+COLS = ["video", "title", "author", "year", "duration"]
 STILL = (".jpg", ".jpeg", ".png", ".webp")
 LEDGER = os.path.join(ROOT, "posters", "made.txt")   # "<auto|still> <sha1> <file>" for every poster this script wrote
 nfc = lambda s: unicodedata.normalize("NFC", s)
@@ -125,3 +126,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import web_assets; web_assets.main()     # the light sheets the page loads (web/)
