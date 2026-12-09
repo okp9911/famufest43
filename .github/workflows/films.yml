@@ -1,7 +1,7 @@
 name: Prepare films
 on:
   push:
-    paths: ["films/**", "posters/**", "films.csv", "tools/prepare.py"]
+    paths: ["films/**", "posters/**", "films.csv", "tools/**", ".github/workflows/films.yml"]
   workflow_dispatch:
 permissions:
   contents: write
