@@ -124,13 +124,16 @@ function pumpBig(){while(bigBusy<2&&bigQ.size){const f=bigQ.values().next().valu
    A frame starts playing once it has been among the LIVE largest sharp frames for a moment, and pauses a
    while after it leaves. Loaded clips are kept (paused) up to POOL_MAX, so coming back costs nothing. */
 const POOL_MAX=PHONE?12:32,pool=new Map();let poolLoading=0,liveCheck=0;
+const HQ=new Set();
 function liveUpdate(now,want){
   for(const f of want){let e=pool.get(f);
+    if(e&&HQ.has(f)&&!e.hq&&f.clip&&e.ready){const t=e.v.currentTime;e.hq=true;e.ready=false;   // grew big: swap to the full clip, same moment
+      e.v.addEventListener('canplay',()=>{e.ready=true;try{e.v.currentTime=t}catch(_){}e.v.play().catch(()=>{})},{once:true});e.v.src=f.clip;e.v.load()}
     if(!e){if(poolLoading>=2||!f.mini)continue;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';
       e={v,ready:false,seen:now,since:now,t:0};pool.set(f,e);poolLoading++;
       const done=()=>{if(e.loading){e.loading=false;poolLoading--}};e.loading=true;
       v.addEventListener('canplay',()=>{done();e.ready=true},{once:true});v.addEventListener('error',()=>{done();e.failed=true},{once:true});
-      v.src=f.mini;v.load()}
+      e.hq=HQ.has(f)&&!!f.clip;v.src=e.hq?f.clip:f.mini;v.load()}
     e.seen=now;if(e.ready&&v_paused(e)&&now-e.since>250){e.v.play().then(()=>{e.t=e.t||performance.now();dirty=true;wake()}).catch(()=>{})}}
   for(const [f,e] of pool){if(e.seen===now)continue;if(!v_paused(e)&&now-e.seen>1200)e.v.pause();
     if(e.seen!==now&&!want.has(f))e.since=now}
@@ -209,7 +212,7 @@ function assignFilms(items,now){
     take(it,fi,rp);assigned.set(it.key,{fi,rep:rp})}
   for(const fi of used)lastSeen[fi]=now}
 
-const TINY_L=Object.assign(document.createElement('canvas'),{width:48,height:27}),TINY_H=Object.assign(document.createElement('canvas'),{width:12,height:7});
+const TINY_L=Object.assign(document.createElement('canvas'),{width:384,height:216}),TINY_H=Object.assign(document.createElement('canvas'),{width:128,height:72});
 function draw(now){
   mouse.moved=false;const u=unit();
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=1;ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);
@@ -229,7 +232,7 @@ function draw(now){
   items.sort((a,b)=>(a.m>1.04?1e3+a.m:-a.r)-(b.m>1.04?1e3+b.m:-b.r));
   drawn=[];liveCount=0;const cand=[];
   for(const it of items){const {f,cx,cy,w,h}=it,df=it.rep?Math.max(it.df,.35):it.df,x=cx-w/2,y=cy-h/2;
-    if(!it.rep&&w>40&&x+w>0&&x<W&&y+h>0&&y<H)cand.push({f,area:w*h/it.m*(df>.5?.6:1)});   // every frame in view may play, sharp or not
+    if(!it.rep&&w>40&&x+w>0&&x<W&&y+h>0&&y<H)cand.push({f,area:w*h/it.m*(df>.5?.6:1),dev:df<.4?w/it.m*DPR:0});   // every frame in view may play, sharp or not
     const a=it.fade*(1-smooth(it.r,1.7,FAR)*.4);               // far frames sink into the background
     const aSharp=1-smooth(df,.12,.4),aLight=smooth(df,.08,.3)*(1-smooth(df,.55,.85)),aHeavy=smooth(df,.5,.85);
     if(aSharp>.01){const t=sheetA(f.t,now);
@@ -243,12 +246,16 @@ function draw(now){
     const lvb=it.rep?null:liveFrame(f);
     for(const [p,al,blur] of [[f.l,aLight,TINY_L],[f.h,aHeavy,TINY_H]])if(al>.01&&p){const t=sheetA(p,now);if(t){ctx.globalAlpha=a*al*t;
       const pw=w*(1+2*p.pad),ph=h*(1+2*p.pad);ctx.drawImage(p.img,p.sx,p.sy,p.sw,p.sh,cx-pw/2,cy-ph/2,pw,ph);
-      if(lvb){const g=blur.getContext('2d');g.drawImage(lvb.v,0,0,blur.width,blur.height);
-        ctx.globalAlpha=a*al*t*.75*clamp((now-lvb.t)/400,0,1);ctx.drawImage(blur,0,0,blur.width,blur.height,cx-w*(1+p.pad)/2,cy-h*(1+p.pad)/2,w*(1+p.pad),h*(1+p.pad));liveCount++}}}
+      // the clip moves inside the out-of-focus look: its colours are laid only where the look itself is
+      // (same shape, same soft rim), never as a square; the look is drawn first, the moving colour on top of it
+      if(lvb){const S=blur,g=S.getContext('2d'),vw=S.width,vh=S.height;g.globalCompositeOperation='copy';g.globalAlpha=1;
+        g.drawImage(p.img,p.sx,p.sy,p.sw,p.sh,0,0,vw,vh);g.globalCompositeOperation='source-atop';g.globalAlpha=.55;
+        const iw=vw/(1+2*p.pad),ih=vh/(1+2*p.pad);g.drawImage(lvb.v,(vw-iw)/2-iw*.15,(vh-ih)/2-ih*.15,iw*1.3,ih*1.3);g.globalAlpha=1;g.globalCompositeOperation='source-over';
+        ctx.globalAlpha=a*al*t*clamp((now-lvb.t)/400,0,1);ctx.drawImage(S,cx-pw/2,cy-ph/2,pw,ph);liveCount++}}}
     else if(al>.01&&!p&&f.t&&!IDX){ctx.globalAlpha=a*al*.5;ctx.drawImage(f.t.img,f.t.sx,f.t.sy,f.t.sw,f.t.sh,x,y,w,h)}
     drawn.push({key:it.key,x,y,w,h,f,rep:it.rep})}
   ctx.globalAlpha=1;
-  if(LIVE&&now-liveCheck>200){liveCheck=now;const want=new Set(),hd=drawn.find(d=>d.key===hoverKey);if(hd&&!hd.rep&&hd.f.mini)want.add(hd.f);
+  if(LIVE&&now-liveCheck>200){liveCheck=now;HQ.clear();for(const c of cand)if(c.dev>440)HQ.add(c.f);const want=new Set(),hd=drawn.find(d=>d.key===hoverKey);if(hd&&!hd.rep&&hd.f.mini)want.add(hd.f);
     cand.sort((a,b)=>b.area-a.area);for(const c of cand){if(want.size>=LIVE)break;if(c.f.mini)want.add(c.f)}
     liveUpdate(now,want)}
   if(mouse.in&&!dragging&&!open){const d=hit(mouse.x,mouse.y),k=d?d.key:null;if(k!==hoverKey){hoverKey=k;hoverT=now}cv.classList.toggle('over',!!d);
