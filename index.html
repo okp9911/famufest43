@@ -114,8 +114,9 @@ async function loadFilms(){
   await Promise.all([work(),work(),work()])}
 
 /* ---------- the out-of-focus looks, made here exactly like in Field Studio ---------- */
+function newCanvas(w,h){const c=document.createElement('canvas');if(w){c.width=w;c.height=h}return c}
 function makeLens(){
-  const c=document.createElement('canvas'),gl=c.getContext('webgl',{premultipliedAlpha:true,preserveDrawingBuffer:true,alpha:true});if(!gl)return null;
+  const c=newCanvas(1,1),gl=c.getContext('webgl',{premultipliedAlpha:true,preserveDrawingBuffer:true,alpha:true});if(!gl)return null;
   const TAPS=32;
   const vs='attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
   const fs=`precision highp float;varying vec2 uv;uniform sampler2D tex;uniform vec2 dims,center;uniform float amount,chroma,radius,sat;
@@ -147,29 +148,50 @@ const hashF=(a,b)=>{let h=Math.imul(a*374761393+b*668265263,1274126177);h^=h>>>1
 // one blur for every browser (Safari cannot blur on a canvas, so nobody uses the canvas blur): looks the same everywhere
 const CANVAS_FILTER=new URLSearchParams(location.search).get('blur')==='canvas';
 function softBlur(g,src,px,py,w,h,r,sat){const pad=Math.ceil(r*2.2),W0=w+pad*2,H0=h+pad*2;
-  let c=document.createElement('canvas');c.width=W0;c.height=H0;c.getContext('2d').drawImage(src,pad,pad,w,h);
+  let c=newCanvas(W0,H0);c.getContext('2d').drawImage(src,pad,pad,w,h);
   const steps=[];let cw=W0,ch=H0;const target=Math.max(1,r*1.5);let k=1;
-  while(k*2<=target&&cw>8&&ch>8){cw=Math.max(4,Math.round(cw/2));ch=Math.max(4,Math.round(ch/2));k*=2;const n=document.createElement('canvas');n.width=cw;n.height=ch;const ng=n.getContext('2d');ng.imageSmoothingEnabled=true;ng.imageSmoothingQuality='high';ng.drawImage(c,0,0,cw,ch);steps.push(c);c=n}
+  while(k*2<=target&&cw>8&&ch>8){cw=Math.max(4,Math.round(cw/2));ch=Math.max(4,Math.round(ch/2));k*=2;const n=newCanvas(cw,ch);const ng=n.getContext('2d');ng.imageSmoothingEnabled=true;ng.imageSmoothingQuality='high';ng.drawImage(c,0,0,cw,ch);steps.push(c);c=n}
   if(sat&&sat!==1){const cg=c.getContext('2d'),d=cg.getImageData(0,0,c.width,c.height),p=d.data;
     for(let i=0;i<p.length;i+=4){const l=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];p[i]=l+(p[i]-l)*sat;p[i+1]=l+(p[i+1]-l)*sat;p[i+2]=l+(p[i+2]-l)*sat}cg.putImageData(d,0,0)}
   for(let i=steps.length-1;i>=0;i--){const n=steps[i],ng=n.getContext('2d');ng.clearRect(0,0,n.width,n.height);ng.imageSmoothingEnabled=true;ng.imageSmoothingQuality='high';ng.drawImage(c,0,0,n.width,n.height);c=n}
   g.imageSmoothingEnabled=true;g.drawImage(c,px-pad,py-pad,W0,H0)}
-function bakeLook(f,i,kind,src){const h1=hashF(i,kind*7+1),h2=hashF(i,kind*7+2),h3=hashF(i,kind*7+3),h4=hashF(i,kind*7+4);
+// the look itself: pure drawing, so the same code runs in a background worker (no stutter) or, if that is not possible, here
+function lookPixels(i,kind,src){const h1=hashF(i,kind*7+1),h2=hashF(i,kind*7+2),h3=hashF(i,kind*7+3),h4=hashF(i,kind*7+4);
   const w=kind===1?640:400,h=Math.round(w*9/16),pr=kind===2?(h1<.5?{d:.15+.4*h1,ab:.75+.25*h2,cx:.3+.4*h3,cy:.12+.3*h4,blur:.06,pad:.24,sat:1.25}:{d:-(.5+.8*(h1-.5)),ab:.85+.15*h2,cx:.3+.4*h3,cy:.2+.4*h4,blur:.06,pad:.24,sat:1.35}):{d:-(.12+.1*h1),ab:.25+.2*h2,cx:.35+.3*h3,cy:.3+.3*h4,blur:.006,pad:.04,sat:1.1};
-  const c0=document.createElement('canvas');c0.width=w;c0.height=h;const g0=c0.getContext('2d'),iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height,sc=Math.max(w/iw,h/ih);
+  const c0=newCanvas(w,h),g0=c0.getContext('2d'),iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height,sc=Math.max(w/iw,h/ih);
   g0.drawImage(src,(iw-w/sc)/2,(ih-h/sc)/2,w/sc,h/sc,0,0,w,h);const out=LENS(c0,w,h,pr.d,pr.ab,pr.cx,pr.cy,CANVAS_FILTER?1:pr.sat);
-  const c=document.createElement('canvas'),px=Math.round(w*pr.pad),py=Math.round(h*pr.pad);c.width=w+px*2;c.height=h+py*2;const g=c.getContext('2d');
+  const px=Math.round(w*pr.pad),py=Math.round(h*pr.pad),c=newCanvas(w+px*2,h+py*2),g=c.getContext('2d');
   if(CANVAS_FILTER){g.filter=`blur(${(w*pr.blur).toFixed(1)}px) saturate(${pr.sat})`;g.drawImage(out,px,py,w,h);g.filter='none'}
   else softBlur(g,out,px,py,w,h,w*pr.blur,1);   // colour already boosted in the shader
-  const was=f[kind===1?'l':'h'];f[kind===1?'l':'h']={img:c,sx:0,sy:0,sw:c.width,sh:c.height,pad:pr.pad,t:was?performance.now()-600:performance.now(),own:true}}
+  return{c,pad:pr.pad}}
+function putLook(f,kind,img,pad){const was=f[kind===1?'l':'h'];f[kind===1?'l':'h']={img,sx:0,sy:0,sw:img.width,sh:img.height,pad,t:was?performance.now()-600:performance.now(),own:true}}
+function bakeLook(f,i,kind,src){const r=lookPixels(i,kind,src);putLook(f,kind,r.c,r.pad)}
+// background worker: the same functions, with OffscreenCanvas in place of page canvases
+function makeLookWorker(){try{if(typeof OffscreenCanvas==='undefined'||!window.Worker||!window.createImageBitmap)return null;
+  const src=`const CANVAS_FILTER=${CANVAS_FILTER};const hashF=${hashF.toString()};
+function newCanvas(w,h){return new OffscreenCanvas(w||1,h||1)}
+${makeLens.toString().replace('function makeLens(){\n  const c=newCanvas(1,1)','function makeLens(){\n  const c=newCanvas(1,1)')}
+${softBlur.toString()}
+${lookPixels.toString()}
+let LENS=null;try{LENS=makeLens()}catch(e){}
+onmessage=e=>{const {id,i,kind,bmp}=e.data;if(!LENS){postMessage({id,err:'nolens'});return}
+  try{const r=lookPixels(i,kind,bmp);const out=r.c.transferToImageBitmap();postMessage({id,bmp:out,pad:r.pad},[out])}catch(err){postMessage({id,err:String(err)})}}`;
+  return new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})))}catch(e){return null}}
 async function bakeOwn(){if(!LENS)return;
-  const idle=()=>new Promise(r=>window.requestIdleCallback?requestIdleCallback(()=>r(),{timeout:400}):setTimeout(r,80));
+  let W=makeLookWorker(),seq=0;const waiting=new Map();
+  if(W){W.onmessage=e=>{const r=waiting.get(e.data.id);waiting.delete(e.data.id);r&&r(e.data)};W.onerror=()=>{W=null;for(const r of waiting.values())r({err:'worker'});waiting.clear()}}
+  const inWorker=(i,kind,bmp)=>new Promise(r=>{const id=++seq;waiting.set(id,r);W.postMessage({id,i,kind,bmp},[bmp])});
+  // without a worker: only when the browser is really idle and nobody touched the field for a moment
+  const idle=()=>new Promise(r=>{const go=()=>{if(performance.now()-lastInteract<1500){setTimeout(go,300);return}
+    if(window.requestIdleCallback)requestIdleCallback(d=>d.timeRemaining()>12?r():setTimeout(go,120));else setTimeout(r,120)};go()});
   const done=new Set();
-  while(done.size<films.length){await idle();
-    // films on screen now go first, then the rest in order
-    let i=-1;for(const d of drawn){const k=films.indexOf(d.f);if(k>=0&&!done.has(k)){i=k;break}}
+  while(done.size<films.length){
+    let i=-1;for(const d of drawn){const k=films.indexOf(d.f);if(k>=0&&!done.has(k)){i=k;break}}   // films on screen first
     if(i<0)for(let k=0;k<films.length;k++)if(!done.has(k)){i=k;break}
     done.add(i);const f=films[i];if(!f.hd)continue;let img;try{img=await loadImg(f.hd)}catch(e){continue}
+    if(W){let ok=true;for(const kind of [2,1]){let bmp;try{bmp=await createImageBitmap(img)}catch(e){ok=false;break}
+        const r=await inWorker(i,kind,bmp);if(r.err||!r.bmp){ok=false;break}putLook(f,kind,r.bmp,r.pad);dirty=true;wake()}
+      if(ok)continue;W=null}
     try{await idle();bakeLook(f,i,2,img);await idle();bakeLook(f,i,1,img)}catch(e){return}dirty=true;wake()}}
 
 /* the two fonts of the opened film's caption (about 100 KB), fetched after the frames so the first click has them */
