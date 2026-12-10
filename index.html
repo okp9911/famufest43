@@ -13,7 +13,7 @@
   canvas{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}
   .embed.swipepage canvas{touch-action:pan-y}       /* ?swipe=page: in the festival page a vertical swipe scrolls the page */
   canvas.over{cursor:pointer}canvas.drag{cursor:grabbing}
-  #grain{position:fixed;inset:-180px;pointer-events:none;mix-blend-mode:multiply;opacity:.11;animation:grain .9s steps(6) infinite}
+  #grain{position:fixed;inset:-180px;pointer-events:none;opacity:.11;animation:grain .9s steps(6) infinite}
   @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-61px,37px)}40%{transform:translate(43px,-89px)}60%{transform:translate(-97px,-23px)}80%{transform:translate(71px,59px)}100%{transform:translate(0,0)}}
   #open{position:fixed;inset:0;z-index:3;background:rgba(11,11,10,0);transition:background .5s;visibility:hidden;cursor:pointer}
   #open.on{visibility:visible;background:rgba(11,11,10,1)}
@@ -27,8 +27,8 @@
   #open.shown .g,#info.on{opacity:1}
   .phone #grain{animation:none}
   /* phones: the page frame is as tall as the screen, so its bottom sits under Safari's bar and the festival page's link: the caption goes higher */
-  .phone #info{left:max(20px,env(safe-area-inset-left,0px));bottom:calc(min(32vh,260px) + env(safe-area-inset-bottom,0px))}
-  .phone #open .g{height:60%}
+  .phone #info{left:max(20px,env(safe-area-inset-left,0px))}
+  .phone #info.under{bottom:auto;text-shadow:none}
   @media (prefers-reduced-motion:reduce){#grain{animation:none}#open .m{transition:none}}
 </style>
 </head>
@@ -84,7 +84,7 @@ const baseZ=()=>Math.max(W/REF_W,H/REF_H)*.92;
 
 /* ---------- grain: one small tile on a GPU layer, not repainted by the canvas ---------- */
 {const g=document.createElement('canvas');g.width=g.height=180;const x=g.getContext('2d'),d=x.createImageData(180,180);
-  for(let i=0;i<d.data.length;i+=4){const v=200+Math.random()*55;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);
+  for(let i=0;i<d.data.length;i+=4){const v=200+Math.random()*55;d.data[i]=d.data[i+1]=d.data[i+2]=0;d.data[i+3]=255-v}x.putImageData(d,0,0);   // black dots, alpha 1-v: at 11 % opacity this equals multiplying by v at 11 %, without a blend mode (cheaper to composite)
   document.getElementById('grain').style.background=`url(${g.toDataURL()})`}
 
 /* ---------- films and image sheets ---------- */
@@ -297,12 +297,14 @@ function draw(now){
     const a=it.fade*(1-smooth(it.r,1.7,FAR)*.4);               // far frames sink into the background
     const aSharp=1-smooth(df,.12,.4),aLight=smooth(df,.08,.3)*(1-smooth(df,.55,.85)),aHeavy=smooth(df,.5,.85);
     if(aSharp>.01){const t=sheetA(f.t,now);
-      const lv=it.rep?null:liveFrame(f);
-      if(t){ctx.globalAlpha=a*aSharp*t;ctx.drawImage(f.t.img,f.t.sx,f.t.sy,f.t.sw,f.t.sh,x,y,w,h)}
-      if(lv){const b=clamp((now-lv.t)/400,0,1);ctx.globalAlpha=a*aSharp*b;ctx.drawImage(lv.v,x,y,w,h);liveCount++;it.live=b===1}
+      const lv=it.rep?null:liveFrame(f),lb=lv?clamp((now-lv.t)/400,0,1):0;
+      // frames are opaque: whatever lies fully on top hides the small still, so it is not drawn underneath
+      const tw=IDX?IDX.thumb.w:256,useBig=!lv&&f.big&&f.t!==undefined&&f.big!==f.t.img&&w*DPR>tw,bb=useBig?clamp((now-(f.bigT||0))/400,0,1):0;
+      if(t&&lb<1&&bb<1){ctx.globalAlpha=a*aSharp*t;ctx.drawImage(f.t.img,f.t.sx,f.t.sy,f.t.sw,f.t.sh,x,y,w,h)}
+      if(lv){ctx.globalAlpha=a*aSharp*lb;ctx.drawImage(lv.v,x,y,w,h);liveCount++;it.live=lb===1}
       if(it.live){}
-      else if(f.big&&f.t!==undefined&&f.big!==f.t.img){const b=clamp((now-(f.bigT||0))/400,0,1);if(b<1)fadeUntil=Math.max(fadeUntil,(f.bigT||0)+420);
-        ctx.globalAlpha=a*aSharp*b;ctx.drawImage(f.big,x,y,w,h)}
+      else if(useBig){if(bb<1)fadeUntil=Math.max(fadeUntil,(f.bigT||0)+420);
+        ctx.globalAlpha=a*aSharp*bb;ctx.drawImage(f.big,x,y,w,h)}
       else if(!it.rep&&aSharp>.6&&w/it.m*DPR>(IDX?IDX.thumb.w:256)*1.2&&!dragging)wantBig(f)}   // by its own size: the loupe never triggers loads
     for(const [p,al] of [[f.l,aLight],[f.h,aHeavy]])if(al>.01&&p){const t=sheetA(p,now);if(t){ctx.globalAlpha=a*al*t;
       const pw=w*(1+2*p.pad),ph=h*(1+2*p.pad);ctx.drawImage(p.img,p.sx,p.sy,p.sw,p.sh,cx-pw/2,cy-ph/2,pw,ph)}}
@@ -318,6 +320,8 @@ function draw(now){
 /* ---------- opening a film: a DOM layer on top, the canvas sleeps underneath ---------- */
 function openFilm(d){
   const f=d.f,ar=16/9,s=Math.min(W/ar,H),tw=s*ar,th=s,tx=(W-tw)/2,ty=(H-th)/2;
+  // phones held upright: the film sits in the middle with space below it, so its caption goes right under it (not over the picture)
+  const under=PHONE&&H-(ty+th)>110;info.classList.toggle('under',under);info.style.top=under?(ty+th+18)+'px':'';
   open={f,shown:false};Object.assign(openBox.style,{left:tx+'px',top:ty+'px',width:tw+'px',height:th+'px',transition:'none',
     transform:`translate(${d.x-tx}px,${d.y-ty}px) scale(${d.w/tw},${d.h/th})`});
   openImg.src=f.hd||'';openVid.classList.remove('ready');
