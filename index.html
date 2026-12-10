@@ -58,7 +58,7 @@
 const Q=new URLSearchParams(location.search);
 let inFrame=false;try{inFrame=window.top!==window}catch(e){inFrame=true}
 const EMBED=Q.has('embed')?Q.get('embed')!=='0':inFrame;
-const WHEEL_CTRL=Q.get('wheel')==='ctrl';   // everywhere, also inside the festival page: the field takes the wheel and the fingers
+const WHEEL_CTRL=Q.get('wheel')==='page';   // ?wheel=page: the wheel scrolls the page, zoom only with Ctrl/⌘ (the old ?wheel=ctrl now means the field takes the wheel)   // everywhere, also inside the festival page: the field takes the wheel and the fingers
 if(EMBED)document.documentElement.classList.add('embed');if(Q.get('swipe')==='page')document.documentElement.classList.add('swipepage');
 const conn=navigator.connection||{},
   REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches,
