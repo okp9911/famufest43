@@ -71,14 +71,14 @@ const conn=navigator.connection||{},
 if(PHONE)document.documentElement.classList.add('phone');
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false}),info=document.getElementById('info'),
   openEl=document.getElementById('open'),openBox=openEl.querySelector('.m'),openImg=openBox.querySelector('img'),openVid=openBox.querySelector('video');
-const LIVE=STILL?0:Math.max(0,+(Q.get('live')??(PHONE?6:14)));   // the biggest sharp frames in view play (more at once makes the browser stutter)
+const LIVE=STILL?0:Math.max(0,+(Q.get('live')??(PHONE?5:10)));   // the biggest sharp frames in view play (more at once makes the browser stutter)
 const BG='#E5E4DF',REF_W=1440,REF_H=900,FRAMES_PER_SCREEN=15,FPS=PHONE?30:60;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function rng(seed){let s=seed>>>0||1;return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 /* ---------- canvas size and quality levels (stepped down automatically on slow devices) ---------- */
-const LEVELS=[{dpr:1.75,dens:1},{dpr:1.35,dens:.85},{dpr:1,dens:.7}];
-let level=PHONE?1:0,W=0,H=0,DPR=1;
+const LEVELS=[{dpr:1.75,dens:1},{dpr:1.5,dens:.92},{dpr:1.35,dens:.85},{dpr:1,dens:.7}];
+let level=PHONE?2:1,W=0,H=0,DPR=1;
 function resize(){DPR=Math.min(LEVELS[level].dpr,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);dirty=true;wake()}
 const baseZ=()=>Math.max(W/REF_W,H/REF_H)*.92;
 
@@ -238,7 +238,7 @@ function tick(now){
   if(now-lastDraw<1000/FPS-4){raf=requestAnimationFrame(tick);return}     // 30 fps on phones
   const dt=Math.min(.05,lastT?(now-lastT)/1000:1/FPS);
   if(lastT&&!dirty){gaps.push(now-lastT);if(gaps.length>=90){gaps.sort((a,b)=>a-b);
-    if(gaps[45]>1.6*1000/FPS&&level<LEVELS.length-1){level++;resize()}gaps=[]}}
+    if(gaps[72]>1.35*1000/FPS&&level<LEVELS.length-1){level++;resize()}gaps=[]}}   // one in five frames late: draw a little lighter
   lastDraw=lastT=now;
   const moving=step(now,dt);draw(now);dirty=false;
   if(moving||fading(now)||liveCount)raf=requestAnimationFrame(tick);else gaps=[]}
