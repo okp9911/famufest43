@@ -146,7 +146,7 @@ const hashF=(a,b)=>{let h=Math.imul(a*374761393+b*668265263,1274126177);h^=h>>>1
 // growing it back in small steps, which smooths it the same way, and the colour boost is done by hand on the small copy
 // tested by drawing, not by asking: some Safari versions accept the setting and still draw sharp
 const CANVAS_FILTER=(()=>{try{const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d',{willReadFrequently:true});
-  g.fillStyle='#000';g.fillRect(0,0,16,16);g.filter='blur(3px)';g.fillStyle='#fff';g.fillRect(7,7,2,2);g.filter='none';return g.getImageData(3,8,1,1).data[0]>8}catch(e){return false}})();
+  g.fillStyle='#000';g.fillRect(0,0,16,16);g.filter='blur(3px)';g.fillStyle='#fff';g.fillRect(6,6,4,4);g.filter='none';return g.getImageData(3,8,1,1).data[0]>3}   // sharp drawing leaves this pixel blackcatch(e){return false}})();
 function softBlur(g,src,px,py,w,h,r,sat){const pad=Math.ceil(r*2.2),W0=w+pad*2,H0=h+pad*2;
   let c=document.createElement('canvas');c.width=W0;c.height=H0;c.getContext('2d').drawImage(src,pad,pad,w,h);
   const steps=[];let cw=W0,ch=H0;const target=Math.max(1,r/1.25);let k=1;
