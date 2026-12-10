@@ -68,7 +68,7 @@ const conn=navigator.connection||{},
 if(PHONE)document.documentElement.classList.add('phone');
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false}),info=document.getElementById('info'),
   openEl=document.getElementById('open'),openBox=openEl.querySelector('.m'),openImg=openBox.querySelector('img'),openVid=openBox.querySelector('video');
-const LIVE=STILL?0:Math.max(0,+(Q.get('live')??(PHONE?4:8)));
+const LIVE=STILL?0:Math.max(0,+(Q.get('live')??(PHONE?8:25)));   // small clips are ~100 KB each: every sharp frame in view can play
 const BG='#E5E4DF',REF_W=1440,REF_H=900,FRAMES_PER_SCREEN=15,FPS=PHONE?30:60;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function rng(seed){let s=seed>>>0||1;return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -169,7 +169,7 @@ function liveUpdate(now,want){
   for(const f of want){let e=pool.get(f);
     if(e&&HQ.has(f)&&!e.hq&&f.clip&&e.ready){const t=e.v.currentTime;e.hq=true;e.ready=false;   // grew big: swap to the full clip, same moment
       e.v.addEventListener('canplay',()=>{e.ready=true;try{e.v.currentTime=t}catch(_){}e.v.play().catch(()=>{})},{once:true});e.v.src=f.clip;e.v.load()}
-    if(!e){if(poolLoading>=2||!f.mini)continue;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';
+    if(!e){if(poolLoading>=(PHONE?3:4)||!f.mini)continue;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';
       e={v,ready:false,seen:now,since:now,t:0};pool.set(f,e);poolLoading++;
       const done=()=>{if(e.loading){e.loading=false;poolLoading--}};e.loading=true;
       v.addEventListener('canplay',()=>{done();e.ready=true},{once:true});v.addEventListener('error',()=>{done();e.failed=true},{once:true});
@@ -271,7 +271,7 @@ function draw(now){
   items.sort((a,b)=>(a.m>1.04?1e3+a.m:-a.r)-(b.m>1.04?1e3+b.m:-b.r));
   drawn=[];liveCount=0;const cand=[];
   for(const it of items){const {f,cx,cy,w,h}=it,df=it.rep?Math.max(it.df,.35):it.df,x=cx-w/2,y=cy-h/2;
-    if(!it.rep&&w>40&&x+w>0&&x<W&&y+h>0&&y<H)cand.push({f,area:w*h/it.m*(df>.5?.6:1),dev:df<.4?w/it.m*DPR:0});   // every frame in view may play, sharp or not
+    if(!it.rep&&w>40&&df<.4&&x+w>0&&x<W&&y+h>0&&y<H)cand.push({f,area:w*h/it.m,dev:w/it.m*DPR});   // every sharp frame in view plays (blurred looks show no video, so they take no slot)
     const a=it.fade*(1-smooth(it.r,1.7,FAR)*.4);               // far frames sink into the background
     const aSharp=1-smooth(df,.12,.4),aLight=smooth(df,.08,.3)*(1-smooth(df,.55,.85)),aHeavy=smooth(df,.5,.85);
     if(aSharp>.01){const t=sheetA(f.t,now);
@@ -287,7 +287,7 @@ function draw(now){
     else if(al>.01&&!p&&f.t&&!IDX){ctx.globalAlpha=a*al*.5;ctx.drawImage(f.t.img,f.t.sx,f.t.sy,f.t.sw,f.t.sh,x,y,w,h)}
     drawn.push({key:it.key,x,y,w,h,f,rep:it.rep})}
   ctx.globalAlpha=1;
-  if(LIVE&&now-liveCheck>200){liveCheck=now;HQ.clear();for(const c of cand)if(c.dev>440)HQ.add(c.f);const want=new Set(),hd=drawn.find(d=>d.key===hoverKey);if(hd&&!hd.rep&&hd.f.mini)want.add(hd.f);
+  if(LIVE&&now-liveCheck>200){liveCheck=now;HQ.clear();for(const c of [...cand].sort((a,b)=>b.dev-a.dev).slice(0,PHONE?1:3))if(c.dev>440)HQ.add(c.f);const want=new Set(),hd=drawn.find(d=>d.key===hoverKey);if(hd&&!hd.rep&&hd.f.mini)want.add(hd.f);
     cand.sort((a,b)=>b.area-a.area);for(const c of cand){if(want.size>=LIVE)break;if(c.f.mini)want.add(c.f)}
     liveUpdate(now,want)}
   if(mouse.in&&!dragging&&!open){const d=hit(mouse.x,mouse.y),k=d?d.key:null;if(k!==hoverKey){hoverKey=k;hoverT=now}cv.classList.toggle('over',!!d);
