@@ -72,7 +72,7 @@ def make_poster(stem, video):
             uploaded = full; break
     if uploaded:
         tmp = target + ".tmp.jpg"
-        run("-i", uploaded, "-vf", "scale='min(960,iw)':-2", "-q:v", "3", tmp)
+        run("-i", uploaded, "-vf", "scale='min(1920,iw)':-2", "-q:v", "3", tmp)
         for p in os.listdir(POSTERS):                                     # drop other versions with this name
             s, e = os.path.splitext(p)
             if e.lower() in STILL and nfc(s) == nfc(stem): os.remove(os.path.join(POSTERS, p)); made.pop(p, None)
@@ -80,7 +80,7 @@ def make_poster(stem, video):
         print("still", os.path.basename(uploaded), "->", stem + ".jpg", f"({os.path.getsize(target) // 1024} KB)"); return
     if not os.path.exists(target):
         _, dur, _ = probe(video)
-        run("-ss", str(min(1.0, dur / 3 if dur else 0)), "-i", video, "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", target)
+        run("-ss", str(min(1.0, dur / 3 if dur else 0)), "-i", video, "-frames:v", "1", "-vf", "scale='min(1920,iw)':-2", "-q:v", "3", target)
         made[stem + ".jpg"] = ("auto", sha(target)); print("poster", stem + ".jpg")
 
 def main():

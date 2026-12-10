@@ -287,7 +287,7 @@ function draw(now){
     else if(al>.01&&!p&&f.t&&!IDX){ctx.globalAlpha=a*al*.5;ctx.drawImage(f.t.img,f.t.sx,f.t.sy,f.t.sw,f.t.sh,x,y,w,h)}
     drawn.push({key:it.key,x,y,w,h,f,rep:it.rep})}
   ctx.globalAlpha=1;
-  if(LIVE&&now-liveCheck>200){liveCheck=now;HQ.clear();for(const c of [...cand].sort((a,b)=>b.dev-a.dev).slice(0,PHONE?1:3))if(c.dev>440)HQ.add(c.f);const want=new Set(),hd=drawn.find(d=>d.key===hoverKey);if(hd&&!hd.rep&&hd.f.mini)want.add(hd.f);
+  if(LIVE&&now-liveCheck>200){liveCheck=now;HQ.clear();for(const c of [...cand].sort((a,b)=>b.dev-a.dev).slice(0,PHONE?1:4))if(c.dev>(PHONE?440:340))HQ.add(c.f);const want=new Set(),hd=drawn.find(d=>d.key===hoverKey);if(hd&&!hd.rep&&hd.f.mini)want.add(hd.f);
     cand.sort((a,b)=>b.area-a.area);for(const c of cand){if(want.size>=LIVE)break;if(c.f.mini)want.add(c.f)}
     liveUpdate(now,want)}
   if(mouse.in&&!dragging&&!open){const d=hit(mouse.x,mouse.y),k=d?d.key:null;if(k!==hoverKey){hoverKey=k;hoverT=now}cv.classList.toggle('over',!!d);
@@ -299,7 +299,9 @@ function openFilm(d){
   open={f,shown:false};Object.assign(openBox.style,{left:tx+'px',top:ty+'px',width:tw+'px',height:th+'px',transition:'none',
     transform:`translate(${d.x-tx}px,${d.y-ty}px) scale(${d.w/tw},${d.h/th})`});
   openImg.src=f.hd||'';openVid.classList.remove('ready');
-  if(f.clip){openVid.preload='auto';openVid.src=f.clip;openVid.oncanplay=()=>openVid.classList.add('ready');openVid.play().catch(()=>{})}
+  if(f.clip){const full=!PHONE&&!LITE&&!(conn.downlink&&conn.downlink<6)?f.clip.replace(/^films\//,'films/hd/'):null;   // computers: the 1920 px copy; phones and slow links: the normal clip
+    openVid.preload='auto';openVid.onerror=()=>{if(full&&openVid.src.includes('/films/hd/')){openVid.src=f.clip;openVid.play().catch(()=>{})}};
+    openVid.src=full||f.clip;openVid.oncanplay=()=>openVid.classList.add('ready');openVid.play().catch(()=>{})}
   openEl.classList.add('on');openBox.offsetWidth;openBox.style.transition='';openBox.style.transform='none';
   setTimeout(()=>{if(open&&open.f===f&&!open.closing){open.shown=true;openEl.classList.add('shown');
     info.querySelector('.t').textContent=f.title;info.querySelector('.a').textContent=[f.author,f.year,f.duration].filter(Boolean).join(' · ');
@@ -330,6 +332,15 @@ cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinc
   drag=null;dragging=false;cv.classList.remove('drag');touch()});
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=null;dragging=false;cv.classList.remove('drag')});   // e.g. the page took a vertical swipe
 cv.addEventListener('pointerleave',()=>{mouse.in=false;hoverKey=null;touch()});
+// two fingers zoom also inside the festival page, where one-finger vertical swipes scroll the page
+let tpinch=null;const tdist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+cv.addEventListener('touchstart',e=>{if(e.touches.length>=2&&!open){e.preventDefault();tpinch={d:tdist(e.touches),cz:cam.z};drag=null;dragging=false;moved=99;touch()}},{passive:false});
+cv.addEventListener('touchmove',e=>{if(tpinch&&e.touches.length>=2){e.preventDefault();const sc=tdist(e.touches)/tpinch.d;czT=tpinch.cz+(1-1/sc)*.8;pinch=null;touch()}},{passive:false});
+cv.addEventListener('touchend',e=>{if(e.touches.length<2)tpinch=null});cv.addEventListener('touchcancel',()=>{tpinch=null});
+// Safari (Mac trackpad and iPhone) reports pinch as gesture events
+let gz=null;cv.addEventListener('gesturestart',e=>{e.preventDefault();if(!open)gz=cam.z},{passive:false});
+cv.addEventListener('gesturechange',e=>{e.preventDefault();if(gz!=null&&!tpinch&&e.scale){czT=gz+(1-1/e.scale)*.8;touch()}},{passive:false});
+cv.addEventListener('gestureend',e=>{e.preventDefault();gz=null},{passive:false});
 cv.addEventListener('wheel',e=>{if(WHEEL_CTRL&&!e.ctrlKey&&!e.metaKey)return;e.preventDefault();touch();
   if(e.ctrlKey||Math.abs(e.deltaY)>=Math.abs(e.deltaX))dolly(-e.deltaY*(e.ctrlKey?.006:.0011),e.clientX,e.clientY);
   else{cam.x+=e.deltaX/unit();vel.x=vel.y=0}},{passive:false});

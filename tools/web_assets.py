@@ -5,7 +5,7 @@ The page never loads the clips or the big posters up front. Instead, for all fil
   web/light-N.webp   the slightly out-of-focus look (thin rainbow edge), baked here instead of in the browser
   web/heavy-N.webp   the fully out-of-focus look (soft colour blob), baked here instead of in the browser
   web/index.json     titles, authors, durations and where each film sits in the sheets
-and, only for frames shown large and sharp, one web/hd/<id>.webp (640 px) per film, once.
+and, only for frames shown large and sharp, one web/hd/<id>_1280.webp (1280 px) per film, once.
 Frames in view play web/mini/<id>.mp4: the same clip made small (384x216, no sound, about 150-300 KB instead
 of 3-5 MB), each loaded once. The full clip (films/...) is loaded only when a visitor opens a film.
 
@@ -153,9 +153,9 @@ def main():
         key = hashlib.sha1(open(src, "rb").read()).hexdigest()[:12]
         thumbs.append(cover(img, TW, TH))
         light.append(look(img, "light", key)); heavy.append(look(img, "heavy", key))
-        hd = f"hd/{key}.webp"; keep.add(hd)
+        hd = f"hd/{key}_1280.webp"; keep.add(hd)
         if not os.path.exists(os.path.join(WEB, hd)):
-            cover(img, 640, 360).save(os.path.join(WEB, hd), "WEBP", quality=72, method=6)
+            cover(img, 1280, 720).save(os.path.join(WEB, hd), "WEBP", quality=78, method=6)
         video = row["video"]; is_photo = os.path.splitext(video)[1].lower() in PHOTO; mini = None
         vpath = os.path.join(FILMS, video)
         if not is_photo and os.path.exists(vpath):
