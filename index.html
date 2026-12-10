@@ -11,7 +11,7 @@
   :root{--bg:#E5E4DF}
   html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);-webkit-user-select:none;user-select:none}
   canvas{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}
-  .embed canvas{touch-action:pan-y}                 /* in the festival page: a vertical swipe scrolls the page */
+  .embed.swipepage canvas{touch-action:pan-y}       /* ?swipe=page: in the festival page a vertical swipe scrolls the page */
   canvas.over{cursor:pointer}canvas.drag{cursor:grabbing}
   #grain{position:fixed;inset:-180px;pointer-events:none;mix-blend-mode:multiply;opacity:.11;animation:grain .9s steps(6) infinite}
   @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-61px,37px)}40%{transform:translate(43px,-89px)}60%{transform:translate(-97px,-23px)}80%{transform:translate(71px,59px)}100%{transform:translate(0,0)}}
@@ -58,8 +58,8 @@
 const Q=new URLSearchParams(location.search);
 let inFrame=false;try{inFrame=window.top!==window}catch(e){inFrame=true}
 const EMBED=Q.has('embed')?Q.get('embed')!=='0':inFrame;
-const WHEEL_CTRL=Q.get('wheel')==='ctrl'||(EMBED&&Q.get('wheel')!=='on');
-if(EMBED)document.documentElement.classList.add('embed');
+const WHEEL_CTRL=Q.get('wheel')==='ctrl';   // everywhere, also inside the festival page: the field takes the wheel and the fingers
+if(EMBED)document.documentElement.classList.add('embed');if(Q.get('swipe')==='page')document.documentElement.classList.add('swipepage');
 const conn=navigator.connection||{},
   REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches,
   LITE=!!conn.saveData||/(^|-)2g$/.test(conn.effectiveType||''),
@@ -341,9 +341,15 @@ cv.addEventListener('touchend',e=>{if(e.touches.length<2)tpinch=null});cv.addEve
 let gz=null;cv.addEventListener('gesturestart',e=>{e.preventDefault();if(!open)gz=cam.z},{passive:false});
 cv.addEventListener('gesturechange',e=>{e.preventDefault();if(gz!=null&&!tpinch&&e.scale){czT=gz+(1-1/e.scale)*.8;touch()}},{passive:false});
 cv.addEventListener('gestureend',e=>{e.preventDefault();gz=null},{passive:false});
+// a mouse wheel zooms; two fingers on a trackpad move the field, pinching on it zooms.
+// Wheels come in steps (lines, or multiples of 120); a trackpad sends fine pixel steps and keeps doing so through one gesture.
+let padUntil=0;
+const isMouseWheel=e=>{const now=performance.now();if(e.deltaMode!==0)return true;
+  const w=e.wheelDeltaY||0;if(e.deltaX===0&&w!==0&&Math.abs(w)%120===0&&now>padUntil)return true;padUntil=now+400;return false};
 cv.addEventListener('wheel',e=>{if(WHEEL_CTRL&&!e.ctrlKey&&!e.metaKey)return;e.preventDefault();touch();
-  if(e.ctrlKey||Math.abs(e.deltaY)>=Math.abs(e.deltaX))dolly(-e.deltaY*(e.ctrlKey?.006:.0011),e.clientX,e.clientY);
-  else{cam.x+=e.deltaX/unit();vel.x=vel.y=0}},{passive:false});
+  if(e.ctrlKey||e.metaKey){dolly(-e.deltaY*.006,e.clientX,e.clientY);return}
+  if(isMouseWheel(e)){const d=e.deltaMode===1?e.deltaY*33:e.deltaY;dolly(-d*.0011,e.clientX,e.clientY);return}
+  cam.x+=e.deltaX/unit();cam.y+=e.deltaY/unit();vel.x=vel.y=0},{passive:false});
 
 resize();loadFilms();
 })();
