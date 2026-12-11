@@ -223,6 +223,7 @@ function liveUpdate(now,want){
       e={v,ready:false,seen:now,since:now,t:0};pool.set(f,e);poolLoading++;
       const done=()=>{if(e.loading){e.loading=false;poolLoading--}};e.loading=true;
       v.addEventListener('canplay',()=>{done();e.ready=true},{once:true});v.addEventListener('error',()=>{done();e.failed=true},{once:true});
+      setTimeout(done,6000);   // iPhone in Low Power Mode does not load clips by itself: do not let a waiting clip block the others
       e.hq=HQ.has(f)&&!!f.clip;v.src=e.hq?f.clip:f.mini;v.load()}
     e.seen=now;if(e.ready&&v_paused(e)&&now-e.since>250){e.v.play().then(()=>{e.t=e.t||performance.now();dirty=true;wake()}).catch(()=>{})}}
   for(const [f,e] of pool){if(e.seen===now)continue;if(!v_paused(e)&&now-e.seen>1200)e.v.pause();
@@ -230,6 +231,12 @@ function liveUpdate(now,want){
   if(pool.size>POOL_MAX){const old=[...pool].filter(([,e])=>v_paused(e)&&!e.loading).sort((a,b)=>a[1].seen-b[1].seen);
     for(const [f,e] of old.slice(0,pool.size-POOL_MAX)){e.v.removeAttribute('src');e.v.load();pool.delete(f)}}}
 const v_paused=e=>e.v.paused;
+// iPhone in Low Power Mode (and some browsers with data saving) only plays video started by a touch: every tap or swipe
+// starts the clips that should be playing; once started by a touch, a clip can be paused and played again freely
+function playFromGesture(){const now=performance.now();for(const [f,e] of pool){if(e.failed||!e.v.paused||now-e.seen>1500)continue;
+  e.v.play().then(()=>{e.ready=true;e.t=e.t||performance.now();dirty=true;wake()}).catch(()=>{})}
+  if(open&&openVid.paused&&openVid.src)openVid.play().catch(()=>{})}
+for(const t of ['touchend','pointerup','click'])addEventListener(t,playFromGesture,{capture:true,passive:true});
 function pauseAll(){for(const [,e] of pool)if(!e.v.paused)e.v.pause()}
 const liveFrame=f=>{const e=LIVE&&pool.get(f);return e&&e.ready&&!e.failed&&!e.v.paused&&e.v.readyState>=2?e:null};
 
