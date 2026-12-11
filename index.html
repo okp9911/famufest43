@@ -21,7 +21,7 @@
   #open img,#open video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   #open video{opacity:0;transition:opacity .4s}#open video.ready{opacity:1}
   #open .g{position:absolute;left:0;right:0;bottom:0;height:32%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55));opacity:0;transition:opacity .35s}
-  #info{position:fixed;z-index:4;left:max(33px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:min(80vw,820px);color:#fff;text-shadow:0 1px 18px rgba(0,0,0,.45);font:500 19px/1.25 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.01em;opacity:0;transition:opacity .35s;pointer-events:none}
+  #info{position:fixed;z-index:4;left:max(33px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--cutB,0px));max-width:min(80vw,820px);color:#fff;text-shadow:0 1px 18px rgba(0,0,0,.45);font:500 19px/1.25 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.01em;opacity:0;transition:opacity .35s;pointer-events:none}
   #info .t{font:400 clamp(18px,2vw,30px)/1.15 "Panell Expanded","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:0}
   #info .a{font:400 clamp(13px,1.1vw,16px)/1.3 "Neue Haas Display","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.01em;color:rgba(255,255,255,.82);margin-top:8px}
   #open.shown .g,#info.on{opacity:1}
@@ -29,9 +29,9 @@
   /* phones: the page frame is as tall as the screen, so its bottom sits under Safari's bar and the festival page's link: the caption goes higher */
   /* logo in the top right corner, white drawn with difference: dark on the light field, inverted over the films */
   /* margins of the festival page: its menu text starts 33 px from the left, its bottom line ends 18 px from the right and sits 20 px above the bottom; the logo keeps the same 20 px from the top */
-  #logo{position:fixed;z-index:5;top:max(20px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));width:clamp(92px,9vw,150px);height:auto;mix-blend-mode:difference;pointer-events:none;user-select:none}
+  #logo{position:fixed;z-index:5;top:calc(max(20px,env(safe-area-inset-top,0px)) + var(--cutT,0px));right:max(18px,env(safe-area-inset-right,0px));width:clamp(92px,9vw,150px);height:auto;mix-blend-mode:difference;pointer-events:none;user-select:none}
   /* phones: top left corner, mirrored to the page's menu icon (top right, ~19 px from the edge, its top edge 31 px from the top) */
-  .phone #logo{width:100px;top:31px;right:auto;left:19px}
+  .phone #logo{width:100px;top:calc(31px + var(--cutT,0px));right:auto;left:19px}
   .phone #info{left:max(20px,env(safe-area-inset-left,0px))}
   .phone #info.under{bottom:auto;text-shadow:none}
   @media (prefers-reduced-motion:reduce){#grain{animation:none}#open .m{transition:none}}
@@ -40,6 +40,7 @@
 <body>
 <canvas id="cv" aria-label="FAMUFEST films: drag to move, wheel or pinch to zoom, click a frame to open it"></canvas>
 <div id="grain"></div>
+<div id="seen" style="position:fixed;inset:0;pointer-events:none;visibility:hidden"></div>
 <img id="logo" src="logo.png" alt="FAMUFEST 43 — Vnímej!" width="640" height="364" decoding="async">
 <div id="open"><div class="m"><img alt=""><video muted loop playsinline preload="none"></video><div class="g"></div></div></div>
 <div id="info"><div class="t"></div><div class="a"></div></div>
@@ -236,6 +237,11 @@ function liveUpdate(now,want){
   if(pool.size>POOL_MAX){const old=[...pool].filter(([,e])=>v_paused(e)&&!e.loading).sort((a,b)=>a[1].seen-b[1].seen);
     for(const [f,e] of old.slice(0,pool.size-POOL_MAX)){e.v.removeAttribute('src');e.v.load();pool.delete(f)}}}
 const v_paused=e=>e.v.paused;
+// in the festival page the frame is 100vh tall, which on iPhone is taller than what Safari shows (its bars cover the rest),
+// and the page can be scrolled a little: the logo and caption follow the part of the frame that is really on screen
+if(window.IntersectionObserver&&window.top!==window){try{const th=[];for(let i=0;i<=200;i++)th.push(i/200);const root=document.documentElement;
+  new IntersectionObserver(es=>{for(const e of es){const b=e.boundingClientRect,r=e.intersectionRect;if(!r.height)continue;
+    root.style.setProperty('--cutT',Math.max(0,Math.round(r.top-b.top))+'px');root.style.setProperty('--cutB',Math.max(0,Math.round(b.bottom-r.bottom))+'px')}},{threshold:th}).observe(document.getElementById('seen'))}catch(e){}}
 // iPhone in Low Power Mode (and some browsers with data saving) only plays video started by a touch: every tap or swipe
 // starts the clips that should be playing; once started by a touch, a clip can be paused and played again freely
 function playFromGesture(){const now=performance.now();for(const [f,e] of pool){if(e.failed||!e.v.paused||now-e.seen>1500)continue;
