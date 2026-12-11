@@ -83,8 +83,13 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=(x,a,b)=>{cons
 function rng(seed){let s=seed>>>0||1;return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 /* ---------- canvas size and quality levels (stepped down automatically on slow devices) ---------- */
-const LEVELS=[{dpr:1.75,dens:1},{dpr:1.5,dens:.92},{dpr:1.35,dens:.85},{dpr:1,dens:.7}];
-let level=PHONE?2:1,W=0,H=0,DPR=1;
+// phones: same number of frames as before (.85), drawn sharper (2x) so slow movement goes in fine steps; lighter only if the phone can't keep up
+const LEVELS=PHONE?[{dpr:2,dens:.85},{dpr:1.6,dens:.85},{dpr:1.35,dens:.85},{dpr:1,dens:.7}]:[{dpr:1.75,dens:1},{dpr:1.5,dens:.92},{dpr:1.35,dens:.85},{dpr:1,dens:.7}];
+// Safari (every browser on iPhone) puts video frames on whole pixels while stills slide smoothly, so moving clips
+// shiver against their edges: there every sharp frame is put on whole pixels, edges first, so all move together
+const WEBKIT=/AppleWebKit/.test(navigator.userAgent)&&!/Chrome\/|Chromium|Android/.test(navigator.userAgent);
+const pix=(x,y,w,h)=>{if(!WEBKIT)return[x,y,w,h];const L=Math.round(x*DPR)/DPR,T=Math.round(y*DPR)/DPR;return[L,T,Math.round((x+w)*DPR)/DPR-L,Math.round((y+h)*DPR)/DPR-T]};
+let level=PHONE?0:1,W=0,H=0,DPR=1;
 function resize(){DPR=Math.min(LEVELS[level].dpr,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);dirty=true;wake()}
 const baseZ=()=>Math.max(W/REF_W,H/REF_H)*.92;
 
@@ -335,11 +340,12 @@ function draw(now){
       const lv=it.rep?null:liveFrame(f),lb=lv?clamp((now-lv.t)/400,0,1):0;
       // frames are opaque: whatever lies fully on top hides the small still, so it is not drawn underneath
       const tw=IDX?IDX.thumb.w:256,useBig=!lv&&f.big&&f.t!==undefined&&f.big!==f.t.img&&w*DPR>tw,bb=useBig?clamp((now-(f.bigT||0))/400,0,1):0;
-      if(t&&lb<1&&bb<1){ctx.globalAlpha=a*aSharp*t;ctx.drawImage(f.t.img,f.t.sx,f.t.sy,f.t.sw,f.t.sh,x,y,w,h)}
-      if(lv){ctx.globalAlpha=a*aSharp*lb;ctx.drawImage(lv.v,x,y,w,h);liveCount++;it.live=lb===1}
+      const [px,py,pw,ph]=pix(x,y,w,h);
+      if(t&&lb<1&&bb<1){ctx.globalAlpha=a*aSharp*t;ctx.drawImage(f.t.img,f.t.sx,f.t.sy,f.t.sw,f.t.sh,px,py,pw,ph)}
+      if(lv){ctx.globalAlpha=a*aSharp*lb;ctx.drawImage(lv.v,px,py,pw,ph);liveCount++;it.live=lb===1}
       if(it.live){}
       else if(useBig){if(bb<1)fadeUntil=Math.max(fadeUntil,(f.bigT||0)+420);
-        ctx.globalAlpha=a*aSharp*bb;ctx.drawImage(f.big,x,y,w,h)}
+        ctx.globalAlpha=a*aSharp*bb;ctx.drawImage(f.big,px,py,pw,ph)}
       else if(!it.rep&&aSharp>.6&&w/it.m*DPR>(IDX?IDX.thumb.w:256)*1.2&&!dragging)wantBig(f)}   // by its own size: the loupe never triggers loads
     for(const [p,al] of [[f.l,aLight],[f.h,aHeavy]])if(al>.01&&p){const t=sheetA(p,now);if(t){ctx.globalAlpha=a*al*t;
       const pw=w*(1+2*p.pad),ph=h*(1+2*p.pad);ctx.drawImage(p.img,p.sx,p.sy,p.sw,p.sh,cx-pw/2,cy-ph/2,pw,ph)}}
