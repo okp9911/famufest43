@@ -27,6 +27,9 @@
   #open.shown .g,#info.on{opacity:1}
   .phone #grain{animation:none}
   /* phones: the page frame is as tall as the screen, so its bottom sits under Safari's bar and the festival page's link: the caption goes higher */
+  /* logo in the top right corner, white drawn with difference: dark on the light field, inverted over the films */
+  #logo{position:fixed;z-index:5;top:max(22px,env(safe-area-inset-top,0px));right:max(24px,env(safe-area-inset-right,0px));width:clamp(92px,9vw,150px);height:auto;mix-blend-mode:difference;pointer-events:none;user-select:none}
+  .phone #logo{width:84px;top:max(16px,env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px))}
   .phone #info{left:max(20px,env(safe-area-inset-left,0px))}
   .phone #info.under{bottom:auto;text-shadow:none}
   @media (prefers-reduced-motion:reduce){#grain{animation:none}#open .m{transition:none}}
@@ -35,6 +38,7 @@
 <body>
 <canvas id="cv" aria-label="FAMUFEST films: drag to move, wheel or pinch to zoom, click a frame to open it"></canvas>
 <div id="grain"></div>
+<img id="logo" src="logo.png" alt="FAMUFEST 43 — Vnímej!" width="640" height="364" decoding="async">
 <div id="open"><div class="m"><img alt=""><video muted loop playsinline preload="none"></video><div class="g"></div></div></div>
 <div id="info"><div class="t"></div><div class="a"></div></div>
 <script>
