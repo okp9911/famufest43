@@ -30,7 +30,7 @@
   /* logo in the top right corner, white drawn with difference: dark on the light field, inverted over the films */
   /* margins of the festival page: its menu text starts 33 px from the left, its bottom line ends 18 px from the right and sits 20 px above the bottom; the logo keeps the same 20 px from the top */
   #logo{position:fixed;z-index:5;top:max(20px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));width:clamp(92px,9vw,150px);height:auto;mix-blend-mode:difference;pointer-events:none;user-select:none}
-  .phone #logo{width:84px;top:max(16px,env(safe-area-inset-top,0px));right:auto;left:max(16px,env(safe-area-inset-left,0px))}   /* phones: top left corner */
+  .phone #logo{width:100px;top:max(16px,env(safe-area-inset-top,0px));right:auto;left:max(16px,env(safe-area-inset-left,0px))}   /* phones: top left corner */
   .phone #info{left:max(20px,env(safe-area-inset-left,0px))}
   .phone #info.under{bottom:auto;text-shadow:none}
   @media (prefers-reduced-motion:reduce){#grain{animation:none}#open .m{transition:none}}
