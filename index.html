@@ -369,8 +369,8 @@ function openFilm(d){
   const f=d.f,ar=16/9,s=Math.min(W/ar,H),tw=s*ar,th=s,tx=(W-tw)/2,ty=(H-th)/2;
   // phones held upright: the film sits in the middle with space below it, so its caption goes right under it (not over the picture)
   const under=PHONE&&H-(ty+th)>110;info.classList.toggle('under',under);info.style.top=under?(ty+th+18)+'px':'';
-  // computers: the caption starts 20 px inside the film's left edge (when the film leaves bars at the sides), otherwise on the page's 33 px line
-  info.style.left=!PHONE&&tx>13?Math.round(tx+20)+'px':'';
+  // computers: the caption starts right at the film's left edge, where the black bar ends (when there are bars at the sides), otherwise on the page's 33 px line
+  info.style.left=!PHONE&&tx>13?Math.round(tx)+'px':'';
   open={f,shown:false};Object.assign(openBox.style,{left:tx+'px',top:ty+'px',width:tw+'px',height:th+'px',transition:'none',
     transform:`translate(${d.x-tx}px,${d.y-ty}px) scale(${d.w/tw},${d.h/th})`});
   openImg.src=f.hd||'';openVid.classList.remove('ready');
