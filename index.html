@@ -377,7 +377,7 @@ function openFilm(d){
     openVid.src=full||f.clip;openVid.oncanplay=()=>openVid.classList.add('ready');openVid.play().catch(()=>{})}
   openEl.classList.add('on');openBox.offsetWidth;openBox.style.transition='';openBox.style.transform='none';
   setTimeout(()=>{if(open&&open.f===f&&!open.closing){open.shown=true;openEl.classList.add('shown');
-    info.querySelector('.t').textContent=f.title;info.querySelector('.a').textContent=[f.author,f.year,f.duration].filter(Boolean).join(' · ');
+    {const T=info.querySelector('.t');T.textContent='';String(f.title).split('*').forEach((s,i)=>{if(!s)return;if(i%2){const m=document.createElement('em');m.textContent=s;T.append(m)}else T.append(s)})}info.querySelector('.a').textContent=[f.author,f.year,f.duration].filter(Boolean).join(' · ');
     if(f.title||f.author||f.year||f.duration)info.classList.add('on')}},REDUCED?0:540)}
 function closeOpen(){if(!open||open.closing)return;open.closing=true;open.shown=false;wake();
   info.classList.remove('on');openEl.classList.remove('shown','on');
