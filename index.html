@@ -265,7 +265,8 @@ function buildField(){
 
 /* ---------- camera ---------- */
 const cam={x:0,y:0,z:0};let czT=0,vel={x:0,y:0},lastInteract=-1e9,drift={a:Math.random()*6.28};
-function startCam(){cam.x=P*.5;cam.y=P*.5;cam.z=czT=0}
+// every visit starts somewhere else in the field: a random spot across it and a random depth
+function startCam(){cam.x=Math.random()*P;cam.y=Math.random()*P;cam.z=czT=Math.random()*DR}
 const unit=()=>baseZ();
 function dolly(dz,sx,sy){czT+=dz;if(sx!=null){cam.x+=(sx-W/2)/unit()*dz*.9;cam.y+=(sy-H/2)/unit()*dz*.9}}
 
